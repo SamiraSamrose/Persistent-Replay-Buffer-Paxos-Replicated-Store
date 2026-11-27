@@ -1,0 +1,43 @@
+groups:
+- name: replaybuf
+  rules:
+  - alert: ReplayBufNoLeader
+    expr: sum(rb_is_leader) == 0
+    for: 1m
+    labels: { severity: page }
+    annotations: { summary: "No replica believes it is leader for 1m", runbook: "docs/RUNBOOK.md#no-leader--writes-timing-out" }
+  - alert: ReplayBufQuorumLost
+    expr: count(up{job="replaybuf"} == 1) < 2
+    for: 30s
+    labels: { severity: page }
+    annotations: { summary: "Fewer than 2 of 3 replicas up: writes are unavailable by design", runbook: "docs/RUNBOOK.md#quorum-lost" }
+  - alert: ReplayBufReplicaLag
+    expr: max(rb_applied_index) - min(rb_applied_index) > 20000
+    for: 2m
+    labels: { severity: ticket }
+    annotations: { summary: "A replica is >20k log entries behind", runbook: "docs/RUNBOOK.md#replica-lag" }
+  - alert: ReplayBufHighP99
+    expr: histogram_quantile(0.99, sum by (le, op) (rate(rb_request_duration_ms_bucket[5m]))) > 250
+    for: 5m
+    labels: { severity: ticket }
+    annotations: { summary: "p99 latency above 250ms", runbook: "docs/RUNBOOK.md#high-latency" }
+  - alert: ReplayBufErrorRatio
+    expr: sum(rate(rb_requests_total{outcome=~"unavailable|error"}[5m])) / sum(rate(rb_requests_total[5m])) > 0.02
+    for: 5m
+    labels: { severity: page }
+    annotations: { summary: ">2% requests failing", runbook: "docs/RUNBOOK.md#no-leader--writes-timing-out" }
+  - alert: ReplayBufSnapshotsStale
+    expr: increase(rb_snapshots_total[30m]) == 0 and rate(rb_applied_index[30m]) > 0
+    for: 10m
+    labels: { severity: ticket }
+    annotations: { summary: "No snapshot in 30m while writes flow: log is not being truncated", runbook: "docs/RUNBOOK.md#snapshots-stale--log-growth" }
+  - alert: ReplayBufSnapshotFailing
+    expr: increase(rb_snapshot_failures_total[15m]) > 0
+    for: 1m
+    labels: { severity: ticket }
+    annotations: { summary: "Snapshot target rejected a snapshot; the Paxos log is not being truncated", runbook: "docs/RUNBOOK.md#snapshots-stale--log-growth" }
+  - alert: ReplayBufHeapPressure
+    expr: rb_jvm_heap_used_bytes / rb_jvm_heap_max_bytes > 0.9
+    for: 5m
+    labels: { severity: ticket }
+    annotations: { summary: "Heap >90%: lower CACHE_MB or raise memory limit before OOM", runbook: "docs/RUNBOOK.md#heap-pressure" }

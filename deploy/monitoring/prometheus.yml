@@ -1,0 +1,5 @@
+global: { scrape_interval: 5s }
+rule_files: ["/etc/prometheus/alerts.yml"]
+scrape_configs:
+  - job_name: replaybuf
+    static_configs: [{ targets: ["rb0:8080", "rb1:8080", "rb2:8080"] }]

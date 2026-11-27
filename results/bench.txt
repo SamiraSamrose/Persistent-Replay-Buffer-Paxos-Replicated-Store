@@ -1,0 +1,14 @@
+# 2026-11-25T21:13:46Z  cpus=1  openjdk version "21.0.13.0.3" 2026-10-24
+## A. OOM comparison: 300k x 1KB items (~300MB payload) into a 192MB heap, single node
+{"mode":"inmem","replicated":false,"items":300000,"payloadBytes":1024,"maxHeapMb":185,"oom":true,"pushedBeforeFailure":141987,"error":"OutOfMemoryError"}
+{"mode":"hybrid","replicated":false,"fsync":false,"items":300000,"payloadBytes":1024,"threads":8,"maxHeapMb":185,"usedHeapMb":119,"oom":false,"pushQps":88181,"getQps":108883,"getP50us":2,"getP99us":11,"sampleBatches32PerSec":3838}
+{"mode":"disk","replicated":false,"fsync":false,"items":300000,"payloadBytes":1024,"threads":8,"maxHeapMb":185,"usedHeapMb":89,"oom":false,"pushQps":101988,"getQps":201045,"getP50us":2,"getP99us":10,"sampleBatches32PerSec":9416}
+## B. Throughput, everything fits (2GB heap), 200k x 1KB, single node
+{"mode":"inmem","replicated":false,"fsync":false,"items":200000,"payloadBytes":1024,"threads":8,"maxHeapMb":1979,"usedHeapMb":306,"oom":false,"pushQps":121952,"getQps":302340,"getP50us":1,"getP99us":3,"sampleBatches32PerSec":16279}
+{"mode":"hybrid","replicated":false,"fsync":false,"items":200000,"payloadBytes":1024,"threads":8,"maxHeapMb":1979,"usedHeapMb":222,"oom":false,"pushQps":74818,"getQps":130705,"getP50us":2,"getP99us":11,"sampleBatches32PerSec":6366}
+{"mode":"disk","replicated":false,"fsync":false,"items":200000,"payloadBytes":1024,"threads":8,"maxHeapMb":1979,"usedHeapMb":66,"oom":false,"pushQps":93219,"getQps":269835,"getP50us":2,"getP99us":8,"sampleBatches32PerSec":10707}
+## C. 3-replica Paxos (in-process, real disks, fsync off), 60k x 1KB, 64 client threads round-robin over replicas
+{"mode":"inmem","replicated":true,"fsync":false,"items":60000,"payloadBytes":1024,"threads":64,"maxHeapMb":1979,"usedHeapMb":704,"oom":false,"pushQps":4577,"getQps":25839,"getP50us":1747,"getP99us":12852,"sampleBatches32PerSec":8092}
+{"mode":"hybrid","replicated":true,"fsync":false,"items":60000,"payloadBytes":1024,"threads":64,"maxHeapMb":1979,"usedHeapMb":470,"oom":false,"pushQps":4223,"getQps":21548,"getP50us":1978,"getP99us":12330,"sampleBatches32PerSec":5308}
+## D. 3-replica Paxos hybrid WITH fsync on every acceptor/learner record, 15k x 1KB
+{"mode":"hybrid","replicated":true,"fsync":true,"items":15000,"payloadBytes":1024,"threads":64,"maxHeapMb":1979,"usedHeapMb":138,"oom":false,"pushQps":1008,"getQps":9888,"getP50us":5275,"getP99us":22042,"sampleBatches32PerSec":4664}

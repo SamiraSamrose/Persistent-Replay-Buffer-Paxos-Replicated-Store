@@ -1,0 +1,13 @@
+PASS LongLongMap matches HashMap under random ops            69 ms
+PASS LogEngine: reopen, torn tail, compaction               263 ms
+PASS TieredStore: LRU byte budget, write-back flush, no resurrection    38 ms
+PASS ReplayState: FIFO capacity eviction + sampling strategies   121 ms
+PASS ReplayState: snapshot -> restore round trip             68 ms
+PASS Paxos 3 nodes: ops via any replica, linearizable reads   839 ms
+PASS Paxos: leader crash -> failover, restart replays from disk  1009 ms
+PASS Paxos: minority partition cannot commit, majority can, heal converges  1958 ms
+PASS Paxos: duplicate + lossy delivery stays exactly-once  1221 ms
+PASS Paxos: log truncation + lagging replica restores from snapshot  1008 ms
+PASS WebHDFS snapshot store against fake namenode/datanode   722 ms
+PASS Chaos (8s): linearizable, intact, converged under faults  8704 ms
+12 passed, 0 failed

@@ -1,0 +1,64 @@
+# 3-replica StatefulSet. Edit IMAGE and (optionally) SNAPSHOT_URL (WebHDFS) before applying:  kubectl apply -f deploy/k8s/replaybuf.yaml
+# Secrets (optional): kubectl create secret generic rb-secrets --from-literal=auth-token=... --from-literal=cluster-token=...
+apiVersion: v1
+kind: Service
+metadata: { name: rb, labels: { app: rb } }
+spec: { clusterIP: None, selector: { app: rb }, ports: [{ name: http, port: 8080 }], publishNotReadyAddresses: true }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: rb-api }
+spec: { type: ClusterIP, selector: { app: rb }, ports: [{ name: http, port: 80, targetPort: 8080 }] }   # any replica serves any request (followers forward to the leader)
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: rb }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: rb } } }    # never voluntarily drop below quorum
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: rb }
+spec:
+  serviceName: rb
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector: { matchLabels: { app: rb } }
+  template:
+    metadata:
+      labels: { app: rb }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+        ad.datadoghq.com/rb.checks: '{"openmetrics":{"init_config":{},"instances":[{"openmetrics_endpoint":"http://%%host%%:8080/metrics","namespace":"replaybuf","metrics":["rb_.*"]}]}}'
+    spec:
+      terminationGracePeriodSeconds: 30
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - { labelSelector: { matchLabels: { app: rb } }, topologyKey: kubernetes.io/hostname }
+      containers:
+        - name: rb
+          image: IMAGE          # e.g. us-docker.pkg.dev/PROJECT/rb/replaybuf:0.1.0
+          ports: [{ containerPort: 8080, name: http }]
+          env:
+            - { name: PEERS, value: "0=http://rb-0.rb:8080,1=http://rb-1.rb:8080,2=http://rb-2.rb:8080" }
+            - { name: MODE, value: hybrid }
+            - { name: CACHE_MB, value: "512" }
+            - { name: CAPACITY, value: "5000000" }
+            - { name: SNAP_EVERY, value: "50000" }
+            - { name: FSYNC, value: "true" }
+            - { name: OP_TIMEOUT_MS, value: "5000" }
+            - { name: RPC_TIMEOUT_MS, value: "1000" }
+            - { name: FORWARD_TIMEOUT_MS, value: "6000" }
+            - { name: QUORUM_TIMEOUT_MS, value: "2000" }
+            - { name: AUTH_TOKEN, valueFrom: { secretKeyRef: { name: rb-secrets, key: auth-token, optional: true } } }
+            - { name: CLUSTER_TOKEN, valueFrom: { secretKeyRef: { name: rb-secrets, key: cluster-token, optional: true } } }
+            # - { name: SNAPSHOT_URL, value: "http://namenode.hdfs:9870/webhdfs/v1/replaybuf" }   # snapshots on HDFS (shared catch-up source)
+          resources: { requests: { cpu: "1", memory: 2Gi }, limits: { memory: 2Gi } }
+          readinessProbe: { httpGet: { path: /readyz, port: 8080 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 10, failureThreshold: 6 }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 50Gi } } }

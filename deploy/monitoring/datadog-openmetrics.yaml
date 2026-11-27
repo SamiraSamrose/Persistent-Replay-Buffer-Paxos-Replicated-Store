@@ -1,0 +1,8 @@
+# Datadog Agent check: conf.d/openmetrics.d/conf.yaml (host agent) -- on Kubernetes the pod annotation in deploy/k8s/replaybuf.yaml does the same.
+# Requires DD_API_KEY on the Agent. Metrics arrive as replaybuf.rb_* (histograms as *_bucket/_count/_sum).
+init_config:
+instances:
+  - openmetrics_endpoint: http://localhost:8080/metrics
+    namespace: replaybuf
+    metrics: ["rb_.*"]
+    tags: ["service:replaybuf", "env:prod"]

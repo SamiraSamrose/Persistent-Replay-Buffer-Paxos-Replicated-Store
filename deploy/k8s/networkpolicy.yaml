@@ -1,0 +1,13 @@
+# Only replicas, labelled clients (rb-client=true) and the monitoring namespace may reach the replicas.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: rb-ingress }
+spec:
+  podSelector: { matchLabels: { app: rb } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: rb } }          # Paxos RPC between replicas
+        - podSelector: { matchLabels: { rb-client: "true" } } # training jobs / gateways
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }   # Prometheus / Datadog agent scrape
+      ports: [{ protocol: TCP, port: 8080 }]
