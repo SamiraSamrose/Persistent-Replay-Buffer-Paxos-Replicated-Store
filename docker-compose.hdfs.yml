@@ -1,0 +1,27 @@
+# Overlay: snapshots on HDFS through WebHDFS.   docker compose -f docker-compose.yml -f docker-compose.hdfs.yml up --build
+x-hdfs-env: &hdfs-env
+  CLUSTER_NAME: replaybuf
+  CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+  HDFS_CONF_dfs_webhdfs_enabled: "true"
+  HDFS_CONF_dfs_permissions_enabled: "false"
+  HDFS_CONF_dfs_replication: "1"
+  HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check: "false"
+  HDFS_CONF_dfs_client_use_datanode_hostname: "true"
+  HDFS_CONF_dfs_datanode_use_datanode_hostname: "true"
+services:
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    hostname: namenode
+    environment: *hdfs-env
+    ports: ["9870:9870"]
+    volumes: ["hdfs-nn:/hadoop/dfs/name"]
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    hostname: datanode
+    environment: { <<: *hdfs-env, SERVICE_PRECONDITION: "namenode:9870" }
+    depends_on: [namenode]
+    volumes: ["hdfs-dn:/hadoop/dfs/data"]
+  rb0: { environment: { SNAPSHOT_URL: "http://namenode:9870/webhdfs/v1/replaybuf", HDFS_USER: "rb" }, depends_on: [datanode] }
+  rb1: { environment: { SNAPSHOT_URL: "http://namenode:9870/webhdfs/v1/replaybuf", HDFS_USER: "rb" }, depends_on: [datanode] }
+  rb2: { environment: { SNAPSHOT_URL: "http://namenode:9870/webhdfs/v1/replaybuf", HDFS_USER: "rb" }, depends_on: [datanode] }
+volumes: { hdfs-nn: {}, hdfs-dn: {} }
